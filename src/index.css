@@ -1,1 +1,46 @@
 @import "tailwindcss";
+
+@theme {
+  --font-display: "Georgia", "Times New Roman", serif;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: #070a09;
+  color: #f5efe0;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Card size is driven by one variable so seats, dealer and hands scale together. */
+.table-root { --cw: clamp(26px, 8.5svh, 66px); }
+@media (orientation: portrait) and (max-width: 700px) {
+  .table-root { --cw: clamp(38px, 13vw, 60px); }
+}
+
+@keyframes deal-in {
+  from { transform: translate(min(38vw, 340px), -200px) rotate(18deg) scale(0.85); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.card-deal { animation: deal-in 0.34s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.card-flip { transition: transform 0.55s cubic-bezier(0.4, 0.1, 0.2, 1); transform-style: preserve-3d; }
+.card-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+
+@keyframes turn-glow {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(252, 211, 77, 0.95), 0 0 14px 2px rgba(252, 211, 77, 0.45); }
+  50% { box-shadow: 0 0 0 2px rgba(252, 211, 77, 0.95), 0 0 24px 6px rgba(252, 211, 77, 0.75); }
+}
+.turn-glow { animation: turn-glow 1.4s ease-in-out infinite; }
+
+@keyframes badge-pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.badge-pop { animation: badge-pop 0.25s ease-out both; }
+
+@keyframes chip-drop { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
+.chip-drop { animation: chip-drop 0.2s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .card-deal, .badge-pop, .chip-drop, .turn-glow { animation: none; }
+  .card-flip { transition: none; }
+}
