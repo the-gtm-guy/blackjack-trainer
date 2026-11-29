@@ -72,3 +72,32 @@ if (step) state = step.state // { state, seatIndex, action, isBot: true }
 - Experienced bots follow `evaluateDecision(state).bestAction`, including its public-card composition model and its documented approximations; this is not a guarantee of perfect full-shoe basic strategy. Moderate and novice decision rules deliberately simulate recognizable mistakes. Novices never surrender. No skill reads the hidden hole card, private shoe counts, or future card order.
 - `placeBotBets` leaves existing bets and the human seat untouched, caps each wager to available whole minor units, and sits out broke bots. Optional `{ autoRebuy: true, rebuyAmount: ... }` records external deposits separately in `rebuys`; without a specified amount the bot's starting bankroll is used. A partial bankroll can result in a wager below the configured minimum.
 - `stepBotTurn` returns `null` outside a bot decision. It executes one decision, not necessarily one card event: existing engine transitions can automatically deal split-hand cards or advance other hands. An animation layer requiring exactly one card per event will need engine-level event tracing or smaller transition steps. Early-surrender `decline` is a distinct action.
+
+## Step 7: Installable app and table sound
+
+The trainer installs to a phone home screen and runs full screen with no address bar, and every cue is synthesized at runtime so no audio files ship with the app.
+
+### Progressive web app
+
+`vite-plugin-pwa` is configured in `vite.config.ts` with `registerType: 'autoUpdate'`, so a deploy that changes the build is picked up on the next launch without a prompt. The manifest is generated at build time and declares `name: "Blackjack Trainer"`, `short_name: "Blackjack"`, `display: "standalone"`, `orientation: "any"`, and `theme_color`/`background_color` of `#064e3b`. Orientation stays `any` on purpose: the table is built for both portrait and landscape.
+
+Icons live in `public/`. The artwork is drawn by `tools/make_icons.py` (Pillow and NumPy, rendered at 4x and downsampled): `icons/icon-192.png` and `icons/icon-512.png` for `purpose: "any"`, `icons/icon-maskable-512.png` with the mark inside the safe circle for `purpose: "maskable"`, `apple-touch-icon.png` flattened for iOS, and `favicon.svg`/`favicon.ico`. The mark is a cream spade inside a gold chip ring on emerald felt.
+
+Those PNG and ICO payloads are binary, and the tooling this project is edited through can only commit text, so the finished bytes are stored base64-encoded in `tools/icons.b64.json` — each entry carrying its sha256 — and written into `public/` by `tools/decode-icons.mjs`. That script runs automatically via the `predev` and `prebuild` scripts, leaves files that already match their hash alone, and fails loudly if a payload does not match its recorded digest. The materialised files are gitignored, so a fresh clone has them after the first `npm run dev` or `npm run build`. To change the artwork, re-run `python3 tools/make_icons.py` (the output is deterministic) and re-encode the results into `tools/icons.b64.json`.
+
+The service worker precaches the build — JS, CSS, HTML, manifest and all icons — so a plane-mode session still deals cards. `index.html` carries the `theme-color`, `apple-mobile-web-app-*` and `viewport-fit=cover` tags; the top bar and action bar pad themselves with `env(safe-area-inset-*)` for notches and home indicators.
+
+### Sound
+
+`src/ui/sound.ts` synthesizes five cues with the Web Audio API — `deal` (filtered noise slide), `chip` (bright inharmonic partials over a click), `win` (rising chime), `blackjack` (longer fanfare) and `lose` (falling low thud). The engine builds its `AudioContext` lazily, reuses one noise buffer per context, and no-ops where Web Audio is missing, so importing the module never opens an audio device.
+
+Browsers refuse to start audio outside a user gesture, so `App` calls `sound.unlock()` from the first pointer or key event, and `play()` also resumes a context a browser left suspended. The top bar's speaker switch toggles mute and persists it under `blackjack-trainer:sound:v1`, a key separate from the table preferences so a corrupt prefs blob cannot take the sound setting down with it. Cues fire from the human's own actions only: a card cue per reveal tick, a chip cue only when a wager actually lands, and one outcome cue per settled round read from the human's hands (a push or void stays silent).
+
+### Install on an Android phone
+
+1. Open the deployed URL in Chrome on the phone.
+2. Tap the **⋮** menu in the top right.
+3. Tap **Add to Home screen**, then **Install**.
+4. Launch it from the home screen: it opens full screen with no address bar, and it works offline.
+
+To confirm it is installable, open DevTools, then **Application**, then **Manifest** on desktop: there should be no installability errors, and **Service Workers** should show an activated worker.

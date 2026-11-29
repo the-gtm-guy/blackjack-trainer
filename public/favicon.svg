@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Blackjack Trainer">
+  <defs>
+    <linearGradient id="felt" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d7355"/>
+      <stop offset="1" stop-color="#043c2c"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.16" r="0.72">
+      <stop offset="0" stop-color="#2ec39a" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#2ec39a" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="squircle"><rect width="512" height="512" rx="115"/></clipPath>
+  </defs>
+  <g clip-path="url(#squircle)">
+    <rect width="512" height="512" fill="url(#felt)"/>
+    <rect width="512" height="512" fill="url(#glow)"/>
+    <circle cx="256" cy="256" r="171.5" fill="none" stroke="#d4af37" stroke-width="28"/>
+    <g stroke="#ecd07e" stroke-width="11">
+    <line x1="256" y1="69" x2="256" y2="100" transform="rotate(0.0 256 256)"/>
+    <line x1="256" y1="69" x2="256" y2="100" transform="rotate(22.5 256 256)"/>
+    <line x1="256" y1="69" x2="256" y2="100" transform="rotate(45.0 256 256)"/>
+    <line x1="256" y1="69" x2="256" y2="100" transform="rotate(67.5 256 256)"/>
+    <line x1="256" y1="69" x2="256" y2="100" transform="rotate(90.0 256 256)"/>
+    <line x1="256" y1="69" x2="256" y2="100" transform="rotate(112.5 256 256)"/>
+    <line x1="256" y1="69" x2="256" y2="100" transform="rotate(135.0 256 256)"/>
+    <line x1="256" y1="69" x2="256" y2="100" transform="rotate(157.5 256 256)"/>
+    <line x1="256" y1="69" x2="256" y2="100" transform="rotate(180.0 256 256)"/>
+    <line x1="256" y1="69" x2="256" y2="100" transform="rotate(202.5 256 256)"/>
+    <line x1="256" y1="69" x2="256" y2="100" transform="rotate(225.0 256 256)"/>
+    <line x1="256" y1="69" x2="256" y2="100" transform="rotate(247.5 256 256)"/>
+    <line x1="256" y1="69" x2="256" y2="100" transform="rotate(270.0 256 256)"/>
+    <line x1="256" y1="69" x2="256" y2="100" transform="rotate(292.5 256 256)"/>
+    <line x1="256" y1="69" x2="256" y2="100" transform="rotate(315.0 256 256)"/>
+    <line x1="256" y1="69" x2="256" y2="100" transform="rotate(337.5 256 256)"/>
+    </g>
+    <circle cx="256" cy="256" r="139" fill="none" stroke="#d4af37" stroke-opacity="0.65" stroke-width="6.7"/>
+    <path d="M256 148C268 168 386 216 386 268C386 302 344 318 316 302C300 293 282 296 278 304L292 360L220 360L234 304C230 296 212 293 196 302C168 318 126 302 126 268C126 216 244 168 256 148Z" fill="#f5efe0"/>
+  </g>
+</svg>

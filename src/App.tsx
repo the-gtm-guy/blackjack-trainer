@@ -13,6 +13,7 @@ import type { Feedback } from './ui/coach'
 import { hudData, liveHandOdds } from './ui/hud'
 import { loadPrefs, savePrefs } from './ui/persistence'
 import type { Mode } from './ui/persistence'
+import { sound } from './ui/sound'
 import { EMPTY_STATS, gradeDecision, recordDecision, recordRound } from './ui/stats'
 import type { SessionStats } from './ui/stats'
 import { useGame } from './ui/useGame'
@@ -45,7 +46,20 @@ export default function App() {
   const [hudExpanded, setHudExpanded] = useState(false)
   const [showCount, setShowCount] = useState(false)
   const [coachOpen, setCoachOpen] = useState(true)
+  const [muted, setMuted] = useState(() => sound.muted)
   const training = mode === 'training'
+
+  // Browsers only start audio inside a user gesture, so the first tap or key unlocks the engine.
+  useEffect(() => {
+    const unlock = () => sound.unlock()
+    const once = { once: true, capture: true } as const
+    window.addEventListener('pointerdown', unlock, once)
+    window.addEventListener('keydown', unlock, once)
+    return () => {
+      window.removeEventListener('pointerdown', unlock, once)
+      window.removeEventListener('keydown', unlock, once)
+    }
+  }, [])
 
   // Public-information projections. Live odds wait until every dealt card is on the table.
   const live = useMemo(() => (game.canAct ? liveHandOdds(game.state) : null), [game.canAct, game.state])
@@ -72,6 +86,13 @@ export default function App() {
   // Preferences survive reloads; only the table setup, felt and mode are saved, never cards or balances.
   useEffect(() => { savePrefs({ theme, mode, setup: game.setup }) }, [theme, mode, game.setup])
 
+  // Cards hitting the felt. One cue per reveal tick, never a burst, so a fast deal stays crisp.
+  const dealt = useRef(0)
+  useEffect(() => {
+    if (game.revealed.size > dealt.current) sound.play('deal')
+    dealt.current = game.revealed.size
+  }, [game.revealed])
+
   // Session stats. Each settled round is counted once, after its cards are all on show.
   const countedRound = useRef(-1)
   useEffect(() => {
@@ -79,6 +100,11 @@ export default function App() {
     countedRound.current = game.round
     const settled = game.state.seats[game.humanSeat]!.hands.flatMap(h => (h.settlement ? [h.settlement] : []))
     setStats(s => recordRound(s, settled))
+    // One cue per round, read from the human's own hands; a push or a void stays silent.
+    const net = settled.reduce((sum, s) => sum + s.netTicks, 0)
+    if (settled.some(s => s.outcome === 'blackjack')) sound.play('blackjack')
+    else if (net > 0) sound.play('win')
+    else if (net < 0) sound.play('lose')
   }, [game.busy, game.state, game.round, game.humanSeat])
 
   // Decisions are graded in both modes. Game Mode computes the evaluation only at the moment of the move.
@@ -97,9 +123,26 @@ export default function App() {
     setWhyOpen(false)
     if (built) setFeedback({ ...built, id: ++feedbackIds.current })
   }
+  // Chips only clink when they actually land, so the guards mirror the engine's own.
   const actions = {
     ...game.actions,
-    act(action: Action) { record(action); game.actions.act(action) },
+    addChip(value: number) {
+      if (game.state.phase === 'betting' && value <= game.humanBalance) sound.play('chip')
+      game.actions.addChip(value)
+    },
+    rebet() {
+      if (game.state.phase === 'betting' && game.lastBet > 0) sound.play('chip')
+      game.actions.rebet()
+    },
+    deal() {
+      if (game.state.phase === 'betting' && game.humanBet >= 1) sound.play('chip')
+      game.actions.deal()
+    },
+    act(action: Action) {
+      record(action)
+      if (game.canAct && (action === 'double' || action === 'split')) sound.play('chip')
+      game.actions.act(action)
+    },
     decline() { record('decline'); game.actions.decline() },
     next() { setFeedback(null); setWhyOpen(false); game.actions.next() },
     newTable(setup: Parameters<typeof game.actions.newTable>[0]) { setFeedback(null); game.actions.newTable(setup) },
@@ -117,6 +160,7 @@ export default function App() {
         settingsOpen={settingsOpen} openSettings={() => setSettingsOpen(true)} openStats={() => setStatsOpen(true)}
         hudOpen={hudOpen} toggleHud={() => setHudOpen(o => !o)}
         coachOpen={coachOpen} toggleCoach={() => setCoachOpen(o => !o)}
+        muted={muted} toggleMute={() => setMuted(sound.toggle())}
         hudSummary={compact ? <HudSummary data={hud} expanded={hudExpanded} onToggle={() => setHudExpanded(e => !e)} /> : null}
         hudOverlay={compact && hudOpen && hudExpanded ? (
           <div className="absolute inset-x-2 top-full z-30 mt-1 rounded-2xl border border-white/15 bg-stone-950/95 p-3 shadow-2xl sm:left-auto sm:w-80">

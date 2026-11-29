@@ -3,6 +3,12 @@ node_modules/
 dist/
 coverage/
 
+# PWA icon binaries are materialised from tools/icons.b64.json by
+# tools/decode-icons.mjs, which runs before dev and build.
+public/icons/*.png
+public/apple-touch-icon.png
+public/favicon.ico
+
 # Local configuration and secrets
 .env
 .env.*

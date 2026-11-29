@@ -61,3 +61,10 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .drawer-in, .fade-in { animation: none; }
 }
+
+/* Installed app: no browser chrome to catch a stray drag, so keep the felt from rubber-banding
+   and stop a long press on the table from starting a text selection. */
+@media (display-mode: standalone) {
+  html, body { overscroll-behavior: none; }
+  .table-wrap, .table-root { user-select: none; -webkit-user-select: none; }
+}
