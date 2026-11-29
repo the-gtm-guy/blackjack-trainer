@@ -51,3 +51,24 @@ const { houseEdge, playerRtp } = getTableEdge(state.rules)
 - **Reading the odds:** EV is net profit in original stakes, before rounding. Win, push, and loss classify net profit, so a split can push as an aggregate even if the resulting hands do not tie individually. A void also has zero net profit. `bustProb` describes the focal hand's hit or double line; it is not the chance that any hand in a split busts. Early surrender is compared against `decline`, which maps to `declineEarlySurrender` in the game engine.
 - **Exact vs. modeled:** Finite stand, double, and surrender use without-replacement probabilities. Fast mode also solves hit and split exactly when the unseen pool has at most eight cards. With larger finite pools, it prices the first hit exactly and models additional hits and split branches from the public composition; those results carry `method: 'composition_model'`. Unlimited-mode results are exact for replacement draws. `evaluateDecision(state, { finiteMode: 'exact' })` requests full finite recursion with a state budget; it can be substantially slower, and throws if it exceeds that budget. This analyzes the focal hand and any hands resulting from its split, not the impact of future decisions at other seats or an already-existing sibling hand.
 - **Table edge:** `getTableEdge` returns a calibrated baseline estimate with a per-rule breakdown, not an exact simulation of every rule combination or a count-adjusted live RTP. The payout adjustment uses the probability of a player natural that does not push against a dealer natural. The coaching recommendation can differ from a total-only basic strategy chart if the known composition makes another move better.
+
+## Step 3: Simulated players
+
+```ts
+import { createSeatConfigs, createGame, placeBotBets, stepBotTurn } from './src/engine'
+
+// Supply a seeded RandomSource for reproducible names, skill mixes, bets and play.
+const seats = createSeatConfigs({ botCount: 5, humanSeatIndex: 2, botSkill: 'random_mix',
+  bots: [{ skillLevel: 'experienced' }] }, random)
+let state = createGame(seats.map(seat => seat.startingBankroll), {}, random)
+const betting = placeBotBets(state, seats, random) // human still places their own bet
+state = betting.state
+// Once the human has bet and dealRound has run, call stepBotTurn during bot turns.
+const step = stepBotTurn(state, seats, random)
+if (step) state = step.state // { state, seatIndex, action, isBot: true }
+```
+
+- Seats have one human and up to five bots. Bot `skillLevel`, name, bankroll, delay, and minimum/maximum wagers can be configured independently; `random_mix` samples each unspecified bot's skill. Delay is metadata, not a timer. Amounts are whole minor units, and seat order must match the bankroll array passed to `createGame`.
+- Experienced bots follow `evaluateDecision(state).bestAction`, including its public-card composition model and its documented approximations; this is not a guarantee of perfect full-shoe basic strategy. Moderate and novice decision rules deliberately simulate recognizable mistakes. Novices never surrender. No skill reads the hidden hole card, private shoe counts, or future card order.
+- `placeBotBets` leaves existing bets and the human seat untouched, caps each wager to available whole minor units, and sits out broke bots. Optional `{ autoRebuy: true, rebuyAmount: ... }` records external deposits separately in `rebuys`; without a specified amount the bot's starting bankroll is used. A partial bankroll can result in a wager below the configured minimum.
+- `stepBotTurn` returns `null` outside a bot decision. It executes one decision, not necessarily one card event: existing engine transitions can automatically deal split-hand cards or advance other hands. An animation layer requiring exactly one card per event will need engine-level event tracing or smaller transition steps. Early-surrender `decline` is a distinct action.
