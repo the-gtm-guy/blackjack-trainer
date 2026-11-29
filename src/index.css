@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Landscape phones (e.g. Galaxy S23+): vertical space is scarce, so coach cards float instead of resizing the table. */
+@custom-variant narrow (@media (max-width: 700px));
+@custom-variant short (@media (max-height: 500px) and (orientation: landscape));
+
 @theme {
   --font-display: "Georgia", "Times New Roman", serif;
 }
@@ -15,9 +19,13 @@ body {
 }
 
 /* Card size is driven by one variable so seats, dealer and hands scale together. */
-.table-root { --cw: clamp(26px, 8.5svh, 66px); }
+/* Sized from the table's own box, so panels above or beside it shrink the cards instead of overlapping. */
+.table-wrap { container-type: size; }
+/* The printed rules line is decoration; drop it when the table is short so seats keep their room. */
+@container (max-height: 560px) { .felt-note { display: none; } }
+.table-root { --cw: clamp(26px, 14cqh, 66px); }
 @media (orientation: portrait) and (max-width: 700px) {
-  .table-root { --cw: clamp(38px, 13vw, 60px); }
+  .table-root { --cw: clamp(30px, min(13cqw, 8.5cqh), 60px); }
 }
 
 @keyframes deal-in {

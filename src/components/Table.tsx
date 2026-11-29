@@ -148,12 +148,12 @@ export function Table({ state, display, configs, revealed, busy, theme, portrait
             <div className="absolute left-1/2 top-1.5 -translate-x-1/2 sm:top-3"><Dealer state={state} revealed={revealed} busy={busy} /></div>
 
             {portrait ? (
-              <div className="absolute inset-x-0 bottom-2 top-[34%] flex flex-col justify-between">
-                <div className="flex gap-2 overflow-x-auto px-3 pb-1">
+              <div className="absolute inset-x-0 bottom-2 top-[25%] flex flex-col justify-between">
+                <div className="flex gap-2 overflow-x-auto overflow-y-hidden px-3 pb-1 [scrollbar-width:none]">
                   {bots.map(c => <SeatView key={c.seatIndex} {...seatProps(c, true)} />)}
                 </div>
                 <div className="flex flex-col items-center gap-1">
-                  <p className="px-6 text-center font-display text-[10px] font-bold tracking-[0.18em] text-amber-100/70">{feltArcText(state.rules).line1}</p>
+                  <p className="felt-note px-6 text-center font-display text-[10px] font-bold tracking-[0.18em] text-amber-100/70">{feltArcText(state.rules).line1}</p>
                   <SeatView {...seatProps(human)} />
                 </div>
               </div>

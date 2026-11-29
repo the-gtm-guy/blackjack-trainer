@@ -127,7 +127,7 @@ export function useGame(initial: TableSetup = DEFAULT_SETUP) {
   }
 
   return {
-    state, display, configs: configs as readonly SeatConfig[], humanSeat, setup, revealed: revealedKeys, busy,
+    state, display, round, configs: configs as readonly SeatConfig[], humanSeat, setup, revealed: revealedKeys, busy,
     legal: canAct ? currentLegalActions(state) : [],
     humanBet, humanBalance, lastBet, canAct, actions,
   }

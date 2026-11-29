@@ -20,13 +20,15 @@ interface Props {
   humanBet: number
   humanBalance: number
   lastBet: number
+  /** Optional control placed before the action buttons (the Coach hint button in Training Mode). */
+  extra?: React.ReactNode
   actions: {
     addChip(v: number): void; clearBet(): void; rebet(): void; deal(): void
     act(a: Action): void; decline(): void; next(): void; rebuy(): void
   }
 }
 
-export function ActionBar({ state, configs, busy, legal, humanBet, humanBalance, lastBet, actions }: Props) {
+export function ActionBar({ state, configs, busy, legal, humanBet, humanBalance, lastBet, extra, actions }: Props) {
   let body: React.ReactNode
   if (state.phase === 'betting') {
     const broke = humanBalance < 1 && humanBet < 1
@@ -52,6 +54,7 @@ export function ActionBar({ state, configs, busy, legal, humanBet, humanBalance,
   } else if (legal.length) {
     body = (
       <div className="flex w-full items-stretch justify-center gap-2">
+        {extra}
         {state.phase === 'early_surrender' ? (
           <button type="button" className={`${btn} bg-stone-600 text-white`} onClick={actions.decline}>Decline</button>
         ) : null}

@@ -1,34 +1,63 @@
+import type { ReactNode } from 'react'
 import { FELTS } from './Table'
 import type { BotSkillPreset } from '../engine'
 import type { FeltTheme, TableSetup } from '../ui/useGame'
 
+export type Mode = 'training' | 'game'
+
 interface Props {
   theme: FeltTheme
   setTheme(t: FeltTheme): void
+  mode: Mode
+  setMode(m: Mode): void
   settingsOpen: boolean
   toggleSettings(): void
+  hudOpen: boolean
+  toggleHud(): void
   coachOpen: boolean
   toggleCoach(): void
+  /** Compact HUD summary strip; rendered by the app only on small screens. */
+  hudSummary?: ReactNode
+  /** Expanded compact-HUD overlay. */
+  hudOverlay?: ReactNode
   setup: TableSetup
   onNewTable(setup: TableSetup): void
 }
 
 const top = 'min-h-10 rounded-full border px-3 text-xs font-semibold transition active:scale-95 sm:text-sm'
+const on = 'border-amber-300 bg-amber-300 text-amber-950'
+const off = 'border-white/25 bg-white/5'
 
-export function TopBar({ theme, setTheme, settingsOpen, toggleSettings, coachOpen, toggleCoach, setup, onNewTable }: Props) {
+export function TopBar({ theme, setTheme, mode, setMode, settingsOpen, toggleSettings, hudOpen, toggleHud, coachOpen, toggleCoach,
+  hudSummary, hudOverlay, setup, onNewTable }: Props) {
   return (
-    <header className="relative z-20 flex items-center justify-between gap-2 border-b border-white/10 bg-black/60 px-3 py-1.5 backdrop-blur">
-      <h1 className="font-display text-sm font-bold tracking-wide text-amber-100 sm:text-lg">Blackjack Trainer</h1>
-      <div className="flex gap-2">
-        <button type="button" aria-pressed={coachOpen} onClick={toggleCoach}
-          className={`${top} ${coachOpen ? 'border-amber-300 bg-amber-300 text-amber-950' : 'border-white/25 bg-white/5'}`}>Odds HUD / Coach</button>
-        <button type="button" aria-expanded={settingsOpen} onClick={toggleSettings}
-          className={`${top} ${settingsOpen ? 'border-amber-300 bg-amber-300 text-amber-950' : 'border-white/25 bg-white/5'}`}>Settings</button>
+    <header className="relative z-20 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-white/10 bg-black/60 px-3 py-1.5 backdrop-blur">
+      <h1 className="hidden font-display text-lg font-bold tracking-wide text-amber-100 min-[460px]:block">Blackjack Trainer</h1>
+
+      <div role="group" aria-label="Mode" className="flex rounded-full border border-white/25 bg-white/5 p-0.5">
+        {(['training', 'game'] as const).map(m => (
+          <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}
+            className={`min-h-9 rounded-full px-3 text-xs font-semibold transition sm:text-sm ${mode === m ? on : 'text-stone-300'}`}>
+            {m === 'training' ? 'Training' : 'Game'}
+          </button>
+        ))}
       </div>
 
+      {hudOpen ? hudSummary : null}
+
+      <div className="flex gap-1.5 sm:gap-2">
+        <button type="button" aria-pressed={hudOpen} onClick={toggleHud} className={`${top} ${hudOpen ? on : off}`}>Odds HUD</button>
+        {mode === 'training' ? (
+          <button type="button" aria-pressed={coachOpen} onClick={toggleCoach} className={`${top} ${coachOpen ? on : off}`}>Coach</button>
+        ) : null}
+        <button type="button" aria-expanded={settingsOpen} onClick={toggleSettings} className={`${top} ${settingsOpen ? on : off}`}>Settings</button>
+      </div>
+
+      {hudOverlay}
+
       {settingsOpen ? (
-        <div className="absolute right-2 top-full mt-1 w-[min(92vw,320px)] space-y-3 rounded-2xl border border-white/15 bg-stone-950/95 p-4 text-sm shadow-2xl">
-          <p className="text-xs text-stone-400">Preview controls. Full rules and table settings arrive in Step 5.</p>
+        <div className="absolute right-2 top-full z-30 mt-1 w-[min(92vw,320px)] space-y-3 rounded-2xl border border-white/15 bg-stone-950/95 p-4 text-sm shadow-2xl">
+          <p className="text-xs text-stone-400">Preview controls. Full rules and table settings arrive in a later step.</p>
           <fieldset>
             <legend className="mb-1 text-xs uppercase tracking-widest text-stone-400">Felt</legend>
             <div className="flex gap-2">
