@@ -35,3 +35,19 @@ Open an early surrender window with `surrender: 'early'`; act with `playAction(s
 - **Splits:** `maxSplits` counts split operations per seat, so three splits means up to four hands. Mixed ten-value cards count as a pair. Split hands receive their next card when they come up for play, and their two-card 21 is not a natural. With hitting split aces disabled, they receive one card each unless a legal resplit is chosen.
 - **Dealer and surrender:** American peek is on an ace or ten-value upcard and follows any early-surrender window. European no-hole-card (ENHC) uses the all-bets-lost convention on dealer blackjack, including added double and split stakes. Early surrender takes half even against blackjack; late surrender in ENHC is conditional on no natural. No dealer draw is made solely to compare totals that cannot affect settlement.
 - Insurance, side bets, and original-bets-only variants are not implemented.
+
+## Step 2: Live odds and strategy
+
+```ts
+import { evaluateDecision, getTableEdge, getVisibleRemainingCounts } from './src/engine'
+
+// state is the GameState returned by the round engine.
+const visible = getVisibleRemainingCounts(state.shoe, state.rules)
+const { bestAction, actionEvaluations, evLossFor, coachHint } = evaluateDecision(state)
+const { houseEdge, playerRtp } = getTableEdge(state.rules)
+```
+
+- **Public inputs only:** The unseen pool includes any face-down card. The odds engine never reads the hole card, true remaining counts, or card order. A publicly cleared American peek narrows the possible hole ranks; ENHC does not reserve a card. Finite penetration is an exposed-card percentage (0–100), and Hi-Lo true count uses unseen decks. Unlimited play samples with replacement, with no count or penetration signal.
+- **Reading the odds:** EV is net profit in original stakes, before rounding. Win, push, and loss classify net profit, so a split can push as an aggregate even if the resulting hands do not tie individually. A void also has zero net profit. `bustProb` describes the focal hand's hit or double line; it is not the chance that any hand in a split busts. Early surrender is compared against `decline`, which maps to `declineEarlySurrender` in the game engine.
+- **Exact vs. modeled:** Finite stand, double, and surrender use without-replacement probabilities. Fast mode also solves hit and split exactly when the unseen pool has at most eight cards. With larger finite pools, it prices the first hit exactly and models additional hits and split branches from the public composition; those results carry `method: 'composition_model'`. Unlimited-mode results are exact for replacement draws. `evaluateDecision(state, { finiteMode: 'exact' })` requests full finite recursion with a state budget; it can be substantially slower, and throws if it exceeds that budget. This analyzes the focal hand and any hands resulting from its split, not the impact of future decisions at other seats or an already-existing sibling hand.
+- **Table edge:** `getTableEdge` returns a calibrated baseline estimate with a per-rule breakdown, not an exact simulation of every rule combination or a count-adjusted live RTP. The payout adjustment uses the probability of a player natural that does not push against a dealer natural. The coaching recommendation can differ from a total-only basic strategy chart if the known composition makes another move better.

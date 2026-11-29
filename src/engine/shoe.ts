@@ -77,3 +77,42 @@ export function prepareNextShoe(shoe: Shoe, rules: Rules, random: RandomSource =
   // Replacement draws have no persistent physical tray; clear the logical tray between rounds.
   return shoe.kind === 'unlimited' ? { ...discardTable(shoe), discard: [] } : discardTable(shoe)
 }
+
+export interface VisibleShoeStats {
+  /** The unseen pool still includes a face-down card, if one was dealt. */
+  readonly counts: RankCounts | null
+  readonly rankProbabilities: RankCounts
+  readonly tenValueProbability: number
+  readonly cardsRemaining: number
+  readonly decksRemaining: number
+  readonly penetrationPercent: number
+  readonly runningCount?: number
+  readonly trueCount?: number
+}
+
+type PublicShoe = Pick<ShoeBase, 'visible' | 'discard'> & (
+  { readonly kind: 'finite'; readonly startingSize: number } | { readonly kind: 'unlimited' })
+
+/** This projection does not read remaining, counts, reshufflePending, or holeCard. */
+export function getVisibleRemainingCounts(shoe: PublicShoe, rules: Pick<Rules, 'deckCount'>): VisibleShoeStats {
+  if (shoe.kind === 'unlimited' || rules.deckCount === 'unlimited') {
+    return { counts: null, rankProbabilities: Object.fromEntries(RANKS.map(r => [r, 1 / 13])) as RankCounts,
+      tenValueProbability: 4 / 13, cardsRemaining: Infinity, decksRemaining: Infinity, penetrationPercent: 0 }
+  }
+  const counts = Object.fromEntries(RANKS.map(r => [r, shoe.startingSize / 13])) as Record<Card['rank'], number>
+  let runningCount = 0
+  for (const zone of [shoe.visible, shoe.discard]) {
+    for (const { rank } of zone) {
+      counts[rank]--
+      if (counts[rank] < 0) throw new RangeError(`Public cards exceed shoe inventory for ${rank}`)
+      runningCount += ['2', '3', '4', '5', '6'].includes(rank) ? 1 : ['10', 'J', 'Q', 'K', 'A'].includes(rank) ? -1 : 0
+    }
+  }
+  const exposed = shoe.visible.length + shoe.discard.length
+  const cardsRemaining = shoe.startingSize - exposed
+  const decksRemaining = cardsRemaining / 52
+  const rankProbabilities = Object.fromEntries(RANKS.map(r => [r, cardsRemaining ? counts[r] / cardsRemaining : 0])) as RankCounts
+  return { counts, rankProbabilities, tenValueProbability: (counts['10'] + counts.J + counts.Q + counts.K) / (cardsRemaining || 1),
+    cardsRemaining, decksRemaining, penetrationPercent: 100 * (exposed / shoe.startingSize), runningCount,
+    ...(decksRemaining > 0 ? { trueCount: runningCount / decksRemaining } : {}) }
+}
