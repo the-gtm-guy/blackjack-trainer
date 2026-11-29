@@ -2,14 +2,19 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ActionBar } from './components/ActionBar'
 import { FeedbackPill, HintButton, HintCard, WhyCard } from './components/CoachPanel'
 import { HudBody, HudPanel, HudSummary } from './components/OddsHud'
+import { SettingsDrawer } from './components/SettingsDrawer'
+import { StatsModal } from './components/StatsModal'
 import { Table } from './components/Table'
 import { TopBar } from './components/TopBar'
-import type { Mode } from './components/TopBar'
-import { evaluateDecision } from './engine'
+import { evaluateDecision, TICKS_PER_MINOR_UNIT } from './engine'
 import type { Action, DecisionAction } from './engine'
 import { buildFeedback, hintSections, nextTier, turnKey } from './ui/coach'
 import type { Feedback } from './ui/coach'
 import { hudData, liveHandOdds } from './ui/hud'
+import { loadPrefs, savePrefs } from './ui/persistence'
+import type { Mode } from './ui/persistence'
+import { EMPTY_STATS, gradeDecision, recordDecision, recordRound } from './ui/stats'
+import type { SessionStats } from './ui/stats'
 import { useGame } from './ui/useGame'
 import type { FeltTheme } from './ui/useGame'
 
@@ -27,12 +32,15 @@ function useMedia(query: string) {
 const OPTIMAL_TOAST_MS = 3500
 
 export default function App() {
-  const game = useGame()
+  const [prefs] = useState(() => loadPrefs())
+  const game = useGame(prefs.setup)
   const portrait = useMedia('(orientation: portrait) and (max-width: 700px)')
   const compact = useMedia('(max-width: 1023px)')
-  const [theme, setTheme] = useState<FeltTheme>('emerald')
-  const [mode, setMode] = useState<Mode>('training')
+  const [theme, setTheme] = useState<FeltTheme>(prefs.theme)
+  const [mode, setMode] = useState<Mode>(prefs.mode)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [statsOpen, setStatsOpen] = useState(false)
+  const [stats, setStats] = useState<SessionStats>(EMPTY_STATS)
   const [hudOpen, setHudOpen] = useState(true)
   const [hudExpanded, setHudExpanded] = useState(false)
   const [showCount, setShowCount] = useState(false)
@@ -61,7 +69,30 @@ export default function App() {
     return () => clearTimeout(t)
   }, [feedback])
 
+  // Preferences survive reloads; only the table setup, felt and mode are saved, never cards or balances.
+  useEffect(() => { savePrefs({ theme, mode, setup: game.setup }) }, [theme, mode, game.setup])
+
+  // Session stats. Each settled round is counted once, after its cards are all on show.
+  const countedRound = useRef(-1)
+  useEffect(() => {
+    if (game.busy || game.state.phase !== 'settled' || countedRound.current === game.round) return
+    countedRound.current = game.round
+    const settled = game.state.seats[game.humanSeat]!.hands.flatMap(h => (h.settlement ? [h.settlement] : []))
+    setStats(s => recordRound(s, settled))
+  }, [game.busy, game.state, game.round, game.humanSeat])
+
+  // Decisions are graded in both modes. Game Mode computes the evaluation only at the moment of the move.
+  const lastGraded = useRef<string | null>(null)
+  const gradeMove = (action: DecisionAction) => {
+    if (!game.canAct || !game.state.turn || key === null || lastGraded.current === key) return
+    lastGraded.current = key
+    const result = gradeDecision(evaluation ?? evaluateDecision(game.state), action)
+    const hand = game.state.seats[game.humanSeat]!.hands[game.state.turn.hand]
+    setStats(s => recordDecision(s, result, hand ? hand.wagerTicks / TICKS_PER_MINOR_UNIT : 0))
+  }
+
   const record = (action: DecisionAction) => {
+    gradeMove(action)
     const built = training ? buildFeedback(evaluation, action) : null
     setWhyOpen(false)
     if (built) setFeedback({ ...built, id: ++feedbackIds.current })
@@ -82,8 +113,8 @@ export default function App() {
 
   return (
     <div className="flex h-dvh flex-col bg-[radial-gradient(ellipse_at_top,#17201c,#070a09_70%)]">
-      <TopBar theme={theme} setTheme={setTheme} mode={mode} setMode={setMode}
-        settingsOpen={settingsOpen} toggleSettings={() => setSettingsOpen(o => !o)}
+      <TopBar mode={mode} setMode={setMode}
+        settingsOpen={settingsOpen} openSettings={() => setSettingsOpen(true)} openStats={() => setStatsOpen(true)}
         hudOpen={hudOpen} toggleHud={() => setHudOpen(o => !o)}
         coachOpen={coachOpen} toggleCoach={() => setCoachOpen(o => !o)}
         hudSummary={compact ? <HudSummary data={hud} expanded={hudExpanded} onToggle={() => setHudExpanded(e => !e)} /> : null}
@@ -91,8 +122,7 @@ export default function App() {
           <div className="absolute inset-x-2 top-full z-30 mt-1 rounded-2xl border border-white/15 bg-stone-950/95 p-3 shadow-2xl sm:left-auto sm:w-80">
             <HudBody data={hud} showCount={showCount} onToggleCount={() => setShowCount(c => !c)} />
           </div>
-        ) : null}
-        setup={game.setup} onNewTable={actions.newTable} />
+        ) : null} />
       <div className="flex min-h-0 flex-1">
         <main className="table-wrap relative min-h-0 min-w-0 flex-1">
           <Table state={game.state} display={game.display} configs={game.configs} revealed={game.revealed}
@@ -120,6 +150,13 @@ export default function App() {
       <ActionBar state={game.state} configs={game.configs} busy={game.busy} legal={game.legal}
         humanBet={game.humanBet} humanBalance={game.humanBalance} lastBet={game.lastBet} actions={actions}
         extra={hintButton} />
+      {settingsOpen ? (
+        <SettingsDrawer setup={game.setup} theme={theme} onTheme={setTheme}
+          onApply={actions.newTable} onClose={() => setSettingsOpen(false)} />
+      ) : null}
+      {statsOpen ? (
+        <StatsModal stats={stats} onReset={() => setStats(EMPTY_STATS)} onClose={() => setStatsOpen(false)} />
+      ) : null}
     </div>
   )
 }

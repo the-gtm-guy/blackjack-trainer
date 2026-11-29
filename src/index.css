@@ -52,3 +52,12 @@ body {
   .card-deal, .badge-pop, .chip-drop, .turn-glow { animation: none; }
   .card-flip { transition: none; }
 }
+
+/* Settings drawer and stats overlay */
+@keyframes drawer-in { from { transform: translateX(100%); } to { transform: none; } }
+.drawer-in { animation: drawer-in 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.fade-in { animation: fade-in 0.18s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .drawer-in, .fade-in { animation: none; }
+}

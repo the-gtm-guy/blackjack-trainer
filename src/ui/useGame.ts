@@ -3,30 +3,28 @@ import {
   createGame, createSeatConfigs, currentLegalActions, dealRound, declineEarlySurrender,
   nextRound, placeBet, placeBotBets, playAction, playDealer, stepBotTurn, TICKS_PER_MINOR_UNIT,
 } from '../engine'
-import type { Action, BotSkillPreset, GameState, Rules, SeatConfig } from '../engine'
+import type { Action, GameState, SeatConfig } from '../engine'
 import { nextHiddenSlot } from './slots'
+import { DEFAULT_SETUP, normalizeSetup } from './setup'
+import type { TableSetup } from './setup'
 
-export type FeltTheme = 'emerald' | 'navy' | 'burgundy'
-export interface TableSetup {
-  readonly botCount: number
-  readonly humanSeatIndex: number
-  readonly botSkill: BotSkillPreset
-  readonly rules: Partial<Rules>
-}
-export const DEFAULT_SETUP: TableSetup = { botCount: 3, humanSeatIndex: 1, botSkill: 'random_mix', rules: {} }
+export { DEFAULT_SETUP } from './setup'
+export type { FeltTheme, TableSetup } from './setup'
 
 const HUMAN_BANKROLL = 1000
 export const REVEAL_MS = 260
 const DEALER_PAUSE_MS = 900
 
-function buildGame(setup: TableSetup) {
-  const botCount = Math.min(5, Math.max(0, setup.botCount))
+function buildGame(raw: TableSetup) {
+  const setup = normalizeSetup(raw)
+  const { botCount } = setup
   const configs = createSeatConfigs({
     botCount,
-    humanSeatIndex: Math.min(botCount, Math.max(0, setup.humanSeatIndex)),
+    humanSeatIndex: setup.humanSeatIndex,
     human: { name: 'You', startingBankroll: HUMAN_BANKROLL },
-    botSkill: setup.botSkill,
-    bots: Array.from({ length: botCount }, () => ({ startingBankroll: 1000, minBet: 10, maxBet: 50, delayMs: 700 })),
+    bots: Array.from({ length: botCount }, (_, i) => ({
+      skillLevel: setup.botSkills[i], startingBankroll: 1000, minBet: 10, maxBet: 50, delayMs: 700,
+    })),
   }, Math.random)
   const state = createGame(configs.map(c => c.startingBankroll), setup.rules)
   return { configs, state }
@@ -38,7 +36,7 @@ export const money = (ticks: number) => {
 }
 
 export function useGame(initial: TableSetup = DEFAULT_SETUP) {
-  const [setup, setSetup] = useState(initial)
+  const [setup, setSetup] = useState(() => normalizeSetup(initial))
   const [{ configs, state }, setGame] = useState(() => buildGame(initial))
   const [round, setRound] = useState(0)
   const [revealed, setRevealed] = useState<{ round: number; keys: ReadonlySet<string> }>({ round: 0, keys: new Set() })
@@ -118,7 +116,8 @@ export function useGame(initial: TableSetup = DEFAULT_SETUP) {
       setState({ ...state, seats: state.seats.map((s, i) => i === humanSeat
         ? { ...s, balanceTicks: s.balanceTicks + HUMAN_BANKROLL * TICKS_PER_MINOR_UNIT } : s) })
     },
-    newTable(next: TableSetup) {
+    newTable(raw: TableSetup) {
+      const next = normalizeSetup(raw)
       setSetup(next)
       setGame(buildGame(next))
       setRound(r => r + 1)
